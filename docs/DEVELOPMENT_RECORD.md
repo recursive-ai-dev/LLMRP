@@ -104,7 +104,7 @@ isError semantics. Inputs are bounded (`boundText`, vault/relay limits,
 | `berserker/test/` | 25 | tensor determinism/Adam/serialization, symbolic algebra, forge, all 7 weapons |
 | `tests/test/legion.test.ts` | 21 | all 8 servers spawned over MCP stdio: manifests, mission lifecycle, restart persistence, deterministic hunts, relay synergies (Berserker→Bard, Warlock→Hound, Dragon broadcast, Architect→Archivist), Berserker through MCP |
 
-All green on Node 22 locally; CI runs Node 20 + 22 (`ci.yml`).
+All green on Node 22 locally; CI runs Node 20 + 22 (`.github/ci/ci.yml`, pending activation — the repo credential lacks `workflows` scope; see `.github/ci/README.md`).
 
 ### Tool inventory after 1.1.0
 

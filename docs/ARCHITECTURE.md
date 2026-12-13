@@ -100,7 +100,7 @@ legion-core  →  characters (archivist, bard, dragon, hexweaver, hound,
 - `scripts/build-all.sh` — npm install + `tsc` per package, in order
 - `scripts/test-all.sh` — unit suites (legion-core, berserker) + integration
   harness (`tests/` spawns all 8 servers over MCP stdio)
-- `.github/workflows/ci.yml` — build + test on Node 20 and 22
+- `.github/ci/ci.yml` — build + test on Node 20 and 22 (copy into `.github/workflows/` to activate)
 
 ## Extension guide (for future hands)
 

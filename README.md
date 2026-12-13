@@ -129,7 +129,7 @@ and implemented in `core/` + `tools/berserker-tools.ts`.
   stdio, exercises every tool family, verifies persistence across restarts and
   cross-character relay flows (21 tests).
 
-CI runs build + all suites on Node 20 and 22 (`.github/workflows/ci.yml`).
+CI runs build + all suites on Node 20 and 22 (`.github/ci/ci.yml` — copy into `.github/workflows/` to activate; see `.github/ci/README.md`).
 
 ---
 

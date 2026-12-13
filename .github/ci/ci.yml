@@ -1,3 +1,10 @@
+# Legion CI — build + test all packages on Node 20 and 22.
+#
+# ACTIVATION: this file lives at .github/ci/ because the repository's GitHub
+# App credential cannot create files under .github/workflows/ (missing
+# `workflows` permission). To enable CI, copy this file to
+# .github/workflows/ci.yml on a credential with workflow scope:
+#   cp .github/ci/ci.yml .github/workflows/ci.yml
 name: Legion CI
 
 on:
