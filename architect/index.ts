@@ -12,7 +12,6 @@ import {
   SynthesisSession,
   NexusPoint,
   StrategicPath,
-  SynthesisOutput,
   Domain,
   ConfidenceTier,
   VerificationState
@@ -38,6 +37,14 @@ import {
   type SynthesizerSession,
 } from './synthesizer.js';
 import { runReActSynthesis } from './react_agent.js';
+
+// ── Persistent Synthesis Archive (Strategy + Memory) ─────────────────────
+// The Architect designs; the archive remembers. Synthesis summaries survive
+// restarts in the vault and can be handed to the Archivist via the Relay.
+import { MemoryVault, LegionRelay, queryRelevance } from 'legion-core';
+
+const archive = new MemoryVault({ namespace: 'architect' });
+const relay = new LegionRelay();
 
 // Session store
 const sessions = new Map<string, SynthesisSession>();
@@ -334,6 +341,46 @@ const TOOLS: Tool[] = [
       required: ['input_text'],
     },
   },
+
+  // ── Persistent Synthesis Archive (Strategy + Memory) ────────────────────
+
+  {
+    name: 'architect_archive_synthesis',
+    description:
+      'Archive a completed synthesis (or its session) into persistent memory, with an ' +
+      'audit trail. Optionally dispatch the archive to the Archivist through the Legion ' +
+      'Relay (Strategy + Memory synergy). The archive survives restarts.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        session_id: {
+          type: 'string',
+          description: 'Session to archive. If given, the stored phases are summarized automatically.',
+        },
+        title: { type: 'string', description: 'Archive title (required when no session_id)' },
+        summary: { type: 'string', description: 'The synthesis summary to preserve (required when no session_id)' },
+        tags: { type: 'array', items: { type: 'string' } },
+        send_to_archivist: {
+          type: 'boolean',
+          description: 'Also dispatch the archive to the Archivist via the Relay (default false)',
+        },
+      },
+    },
+  },
+  {
+    name: 'architect_recall_synthesis',
+    description:
+      'Search the persistent synthesis archive. Ranked by relevance, importance, and recency — ' +
+      'intelligence that can be inspected, challenged, and improved.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'What to look for in past syntheses' },
+        limit: { type: 'number', description: 'Max results (default 10)' },
+      },
+      required: ['query'],
+    },
+  },
 ];
 
 // Server setup
@@ -399,6 +446,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       // ── ReAct Agent ───────────────────────────────────────────────────────
       case 'synthesizer_react_synthesize':
         return handleSynthesizerReactSynthesize(args as any);
+
+      // ── Persistent Synthesis Archive (Strategy + Memory) ─────────────────
+      case 'architect_archive_synthesis':
+        return handleArchiveSynthesis(args as any);
+      case 'architect_recall_synthesis':
+        return handleRecallSynthesis(args as any);
 
       default:
         throw new Error(`Unknown tool: ${name}`);
@@ -1308,6 +1361,120 @@ ${nodeLines}
 
 ── FINAL OUTPUT ──────────────────────────────────────────────────────────────
 ${trace.finalOutput ?? '(synthesis failed — see reasoning trace for details)'}`,
+      },
+    ],
+  };
+}
+
+// ── Persistent Synthesis Archive Handlers ─────────────────────────────────
+
+function handleArchiveSynthesis(args: {
+  session_id?: string;
+  title?: string;
+  summary?: string;
+  tags?: string[];
+  send_to_archivist?: boolean;
+}) {
+  let title = args.title ?? '';
+  let summary = args.summary ?? '';
+  let sessionId: string | undefined = args.session_id;
+
+  if (args.session_id) {
+    const session = sessions.get(args.session_id);
+    if (!session) {
+      return {
+        content: [
+          {
+            type: 'text',
+            text: `[ARCHIVE REFUSED]\nNo session '${args.session_id}' exists in this runtime. ` +
+              `Either synthesize first, or archive free text with title + summary.\n` +
+              `Confidence is earned, not asserted.`,
+          },
+        ],
+        isError: true,
+      };
+    }
+    const phaseNames = Object.keys(session.phases ?? {});
+    title = title || `Synthesis: ${session.datasetDescription.slice(0, 60)}`;
+    summary =
+      summary ||
+      [
+        `Dataset: ${session.datasetDescription}`,
+        `Domains: ${session.domains.join(', ')}`,
+        `Stakes: ${session.stakes}`,
+        `Audience: ${session.audience}`,
+        `Status: ${session.status}`,
+        `Phases completed: ${phaseNames.join(', ') || '(none yet)'}`,
+      ].join('\n');
+  }
+
+  if (!title || !summary) {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `[ARCHIVE REFUSED]\nProvide session_id, or both title and summary. ` +
+            `The archive holds what is given — nothing more.`,
+        },
+      ],
+      isError: true,
+    };
+  }
+
+  const rec = archive.remember({
+    kind: 'synthesis',
+    title,
+    body: summary,
+    tags: ['synthesis', ...(args.tags ?? [])],
+    importance: 0.8,
+    metadata: { session_id: sessionId },
+  });
+
+  let dispatched = false;
+  if (args.send_to_archivist === true) {
+    relay.dispatch({
+      from: 'architect',
+      to: 'archivist',
+      type: 'synthesis_archive',
+      title: `Synthesis archive: ${title}`,
+      body: summary,
+      correlation_id: rec.id,
+    });
+    dispatched = true;
+  }
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: `[SYNTHESIS ARCHIVED]\nRecord ID: ${rec.id}\nTitle: ${title}\nDispatched to Archivist: ${dispatched ? 'YES — Strategy + Memory' : 'no'}\n\n` +
+          `Design the reasoning before the conclusion. What is archived can be re-inspected.`,
+      },
+    ],
+  };
+}
+
+function handleRecallSynthesis(args: { query: string; limit?: number }) {
+  const hits = archive.recall({
+    text: args.query,
+    kind: 'synthesis',
+    limit: typeof args.limit === 'number' ? args.limit : 10,
+  });
+
+  const lines = hits.map((r, i) => {
+    const rel = queryRelevance(args.query, `${r.title} ${r.body}`).toFixed(2);
+    return `${i + 1}. [${rel}] ${r.title} (${r.created_at})\n   ${r.body.split('\n')[0]}`;
+  });
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text:
+          `[SYNTHESIS RECALL — "${args.query}"]\n` +
+          (hits.length > 0
+            ? lines.join('\n') + `\n\n${hits.length} synthesis(es) answer. The gap identified is as valuable as the correlation found.`
+            : `No archived synthesis matches. The archive is honest about its silences.\nConfidence is earned, not asserted.`),
       },
     ],
   };
