@@ -42,6 +42,12 @@ import {
 } from './tools/berserker-tools.js';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join } from 'path';
+import { LegionRelay } from 'legion-core';
+
+// ─── Legion Relay — Debug-Chronicle Loop ────────────────────────────────
+// The Berserker gives the Bard clean, accurate information. He expects
+// the same back. The battle must be chronicled.
+const relay = new LegionRelay();
 
 // ─── Tensor State Persistence ─────────────────────────────────────────────
 // The Berserker's dual tensor improves with use.
@@ -221,6 +227,25 @@ const TOOLS: Tool[] = [
       required: ['code'],
     },
   },
+  {
+    name: 'berserker_file_battle_report',
+    description: [
+      'DEBUG-CHRONICLE LOOP. File a battle report to the Undead Bard through the Legion Relay.',
+      'The battle must be chronicled. Give the Bard clean, accurate information:',
+      'what was cursed, which shard named it, and what ritual law now stands.',
+      'Use when: a shard sequence completes, or a postmortem must be preserved.',
+    ].join('\n'),
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title:     { type: 'string', description: 'Report title (e.g. "Null pointer purged in UserService")' },
+        body:      { type: 'string', description: 'The report: curse, shard pattern, fix, and ritual law' },
+        to:        { type: 'string', description: "Target member (default 'bard'), or 'legion' to broadcast" },
+        session_id:{ type: 'string', description: 'Optional correlation id — the battle session this belongs to' },
+      },
+      required: ['title', 'body'],
+    },
+  },
 ];
 
 // ─── Server Construction ──────────────────────────────────────────────────
@@ -256,21 +281,21 @@ server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToo
 
     switch (name) {
       case 'berserker_direct_strike': {
-        const input = args as DirectStrikeInput;
+        const input = args as unknown as DirectStrikeInput;
         if (!input.code) throw new BerserkerError('MISSING_CODE', 'No code provided. The shard sequence cannot begin without a cursed artifact.');
         result = directStrike(input, dt);
         break;
       }
 
       case 'berserker_exception_harvest': {
-        const input = args as ExceptionHarvestInput;
+        const input = args as unknown as ExceptionHarvestInput;
         if (!input.stack_trace) throw new BerserkerError('MISSING_STACK', 'No stack trace provided. There are no bones to harvest from emptiness.');
         result = exceptionHarvest(input);
         break;
       }
 
       case 'berserker_temporal_backtrack': {
-        const input = args as TemporalBacktrackInput;
+        const input = args as unknown as TemporalBacktrackInput;
         if (!input.diff_or_changelog) throw new BerserkerError('MISSING_DIFF', 'No diff provided. The timeline cannot be retraced without the record of changes.');
         if (!input.symptom_description) throw new BerserkerError('MISSING_SYMPTOM', 'No symptom described. I cannot search for a corruption that has no name.');
         result = temporalBacktrack(input);
@@ -278,30 +303,52 @@ server.setRequestHandler(CallToolRequestSchema, async (request): Promise<CallToo
       }
 
       case 'berserker_dependency_severance': {
-        const input = args as DependencySeveranceInput;
+        const input = args as unknown as DependencySeveranceInput;
         if (!input.package_json_or_cargo_toml) throw new BerserkerError('MISSING_DEPS', 'No dependency file provided. The severance cannot begin without knowing what is attached.');
         result = dependencySeverance(input);
         break;
       }
 
       case 'berserker_council_of_blades': {
-        const input = args as CouncilInput;
+        const input = args as unknown as CouncilInput;
         if (!input.problem_statement) throw new BerserkerError('MISSING_PROBLEM', 'No problem stated. The council does not convene without a curse to debate.');
         result = councilOfBlades(input, dt);
         break;
       }
 
       case 'berserker_chain_verify': {
-        const input = args as ChainVerifyInput;
+        const input = args as unknown as ChainVerifyInput;
         if (!input.claim) throw new BerserkerError('MISSING_CLAIM', 'No claim provided. The verification gauntlet requires a claim to test. Do not waste the ritual on nothing.');
         result = chainVerify(input);
         break;
       }
 
       case 'berserker_forge_semantic': {
-        const input = args as ForgeSemanticInput;
+        const input = args as unknown as ForgeSemanticInput;
         if (!input.code) throw new BerserkerError('MISSING_CODE', 'No code provided. The forge needs material. It cannot analyze an empty crucible.');
         result = forgeSemantic(input, dt);
+        break;
+      }
+
+      case 'berserker_file_battle_report': {
+        const input = args as unknown as { title: string; body: string; to?: string; session_id?: string };
+        if (!input.title) throw new BerserkerError('MISSING_TITLE', 'No title given. A battle report without a name cannot be chronicled.');
+        if (!input.body) throw new BerserkerError('MISSING_BODY', 'No body given. The Bard needs the facts — curse, shard, fix, law.');
+        const msg = relay.dispatch({
+          from: 'berserker',
+          to: input.to ?? 'bard',
+          type: 'battle_report',
+          title: input.title,
+          body: input.body,
+          correlation_id: input.session_id,
+        });
+        result = {
+          message_id: msg.id,
+          dispatched_to: msg.to,
+          berserker_voice:
+            `The report is filed. ${msg.to} will chronicle it.\n` +
+            `Logs are legacies. What you do not record, the next developer inherits as a mystery.`,
+        };
         break;
       }
 

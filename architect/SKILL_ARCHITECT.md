@@ -514,3 +514,12 @@ CALIBRATION
 
 *Undead Architect // Black Codex v1.1.0*
 *"Design the reasoning before the conclusion."*
+
+## Persistent Memory (v1.1.0)
+- **Synthesis Archive**: `architect_archive_synthesis` / `architect_recall_synthesis`
+  persist and search completed syntheses with audit trails.
+  Intelligence that can be inspected, challenged, and improved.
+
+## Legion Relay (v1.1.0)
+- Archives can be dispatched to the Archivist (`send_to_archivist`) —
+  Strategy + Memory. The record is complete.

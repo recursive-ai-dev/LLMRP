@@ -137,3 +137,7 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Undead Legion runtime data (memory vaults, relay mailbox)
+.undead-legion/
+.berserker-tensor-state.json

@@ -1,0 +1,45 @@
+{
+  "name": "undead-berserker-mcp",
+  "version": "1.1.0",
+  "description": "The Undead Berserker — MCP server for code analysis, debugging, and semantic forge rituals. Seven weapons, a 4D dual tensor that learns, and a symbolic algebra forge.",
+  "type": "module",
+  "main": "dist/Berserker_index.js",
+  "bin": {
+    "berserker-mcp": "dist/Berserker_index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "start": "node dist/Berserker_index.js",
+    "test": "tsc && node --test \"dist/test/*.test.js\"",
+    "lint": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.10.2",
+    "legion-core": "file:../legion-core"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.3.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "files": [
+    "dist/**/*",
+    "README.md"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "claude",
+    "debugging",
+    "code-analysis",
+    "dark-fantasy",
+    "undead-berserker",
+    "llm-tools",
+    "dual-tensor",
+    "symbolic-algebra"
+  ]
+}

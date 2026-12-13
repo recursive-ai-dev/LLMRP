@@ -34,7 +34,9 @@ export interface SynthesisSession {
     synthesis?: SynthesisResult;
     calibration?: CalibrationResult;
   };
-  tensor: StrategicTensor;
+  // The live tensor engine (class in ./tensor.js). The legacy
+  // `StrategicTensor` interface below describes the serialized shape only.
+  tensor: import('./tensor.js').StrategicTensor;
   status: SessionStatus;
 }
 
